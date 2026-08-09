@@ -1,0 +1,214 @@
+/*
+ * ============================================================
+ *  ESP32 BLE Raw Advertisement Scanner
+ * ============================================================
+ *
+ * Scans BLE advertisements and prints the complete raw
+ * advertisement packet in hexadecimal.
+ *
+ * Features
+ * --------
+ * - Filters known BLE sensors by MAC address
+ * - Prints RSSI
+ * - Prints complete advertisement payload
+ * - Prints Manufacturer Data
+ * - Prints Service Data
+ * - Prints Service UUID
+ *---------
+ *
+ * Author:
+ * G.M.SABBIR AHAMED
+ * gmsabbirahamed.com
+ *
+ * ============================================================
+ */
+
+#include <Arduino.h>
+#include <BLEDevice.h>
+#include <BLEUtils.h>
+#include <BLEScan.h>
+
+//==============================================================
+// Configuration
+//==============================================================
+
+#define SCAN_TIME      5       // seconds
+#define ACTIVE_SCAN    true
+
+BLEScan *pBLEScan;
+
+//==============================================================
+// Known Sensors
+//==============================================================
+
+const char *knownSensors[] =
+{
+    "bc:57:29:19:42:9b",
+    "bc:57:29:19:42:85",
+    "bc:57:29:02:b3:84"
+};
+
+const uint8_t NUM_SENSORS =
+sizeof(knownSensors) / sizeof(knownSensors[0]);
+
+//==============================================================
+// Utility Functions
+//==============================================================
+
+bool isKnownSensor(const std::string &mac) {
+    for (uint8_t i = 0; i < NUM_SENSORS; i++)
+    {
+        if (mac == knownSensors[i])
+            return true;
+    }
+    return false;
+}
+
+//--------------------------------------------------------------
+
+void printHex(const uint8_t *data, size_t length) {
+    if (data == nullptr || length == 0)
+    {
+        Serial.println("(empty)");
+        return;
+    }
+
+    for (size_t i = 0; i < length; i++)
+    {
+        if (data[i] < 0x10)
+            Serial.print("0");
+
+        Serial.print(data[i], HEX);
+        Serial.print(' ');
+    }
+
+    Serial.println();
+}
+
+//==============================================================
+// BLE Callback
+//==============================================================
+
+class MyAdvertisedDeviceCallbacks : public BLEAdvertisedDeviceCallbacks {
+    
+    void onResult(BLEAdvertisedDevice device) {
+        std::string mac = device.getAddress().toString();
+
+        if (!isKnownSensor(mac))
+            return;
+
+        Serial.println();
+        Serial.println("==================================================");
+        Serial.println("BLE Advertisement");
+        Serial.println("==================================================");
+
+        Serial.print("MAC  : ");
+        Serial.println(mac.c_str());
+
+        Serial.print("RSSI : ");
+        Serial.println(device.getRSSI());
+
+        //------------------------------------------------------
+        // Device Name
+        //------------------------------------------------------
+
+        if (device.haveName()) {
+            Serial.print("Name : ");
+            Serial.println(device.getName().c_str());
+        }
+
+        //------------------------------------------------------
+        // Complete Advertisement Packet
+        //------------------------------------------------------
+
+        uint8_t *payload = device.getPayload();
+
+        Serial.println();
+        Serial.println("RAW Advertisement:");
+
+        printHex(payload, device.getPayloadLength());
+
+        //------------------------------------------------------
+        // Manufacturer Data
+        //------------------------------------------------------
+
+        if (device.haveManufacturerData()) {
+            std::string manufacturer =
+            device.getManufacturerData();
+
+            Serial.println();
+            Serial.println("Manufacturer Data:");
+
+            printHex(
+                (const uint8_t *)manufacturer.data(),
+                manufacturer.length());
+        }
+
+        //------------------------------------------------------
+        // Service Data
+        //------------------------------------------------------
+
+        if (device.haveServiceData()) {
+            std::string service =
+            device.getServiceData();
+
+            Serial.println();
+            Serial.println("Service Data:");
+
+            printHex(
+                (const uint8_t *)service.data(),
+                service.length());
+        }
+
+        //------------------------------------------------------
+        // Service UUID
+        //------------------------------------------------------
+
+        if (device.haveServiceUUID()) {
+            Serial.println();
+            Serial.print("Service UUID : ");
+
+            Serial.println(
+                device.getServiceUUID().toString().c_str());
+        }
+
+        Serial.println("==================================================");
+        Serial.println();
+    }
+};
+
+//==============================================================
+// Setup
+//==============================================================
+
+void setup() {
+    Serial.begin(115200);
+
+    Serial.println();
+    Serial.println("========================================");
+    Serial.println("ESP32 BLE RAW Advertisement Scanner");
+    Serial.println("========================================");
+
+    BLEDevice::init("");
+
+    pBLEScan = BLEDevice::getScan();
+
+    pBLEScan->setAdvertisedDeviceCallbacks(
+        new MyAdvertisedDeviceCallbacks());
+
+    pBLEScan->setActiveScan(ACTIVE_SCAN);
+    pBLEScan->setInterval(100);
+    pBLEScan->setWindow(99);
+    Serial.println("Scanner Ready");
+}
+
+//==============================================================
+// Main Loop
+//==============================================================
+
+void loop() {
+    Serial.println("\nScanning...");
+    pBLEScan->start(SCAN_TIME, false);
+    pBLEScan->clearResults();
+    delay(500);
+}
