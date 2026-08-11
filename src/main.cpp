@@ -20,9 +20,10 @@ Preferences preferences;
 
 const char* knownSensors[] = {
     "bc:57:29:19:42:86",
-    // "bc:57:29:19:42:8b",
-    // "bc:57:29:19:42:8f",
-    // "bc:57:29:19:42:88",
+    "bc:57:29:19:42:88",
+    "bc:57:29:19:42:8f",
+    "bc:57:29:0e:35:69",
+
     "bc:57:29:19:42:85",
     "bc:57:29:02:b3:84"
 };
@@ -49,7 +50,6 @@ struct SensorData {
 
 SensorData sensors[MAX_SENSORS];
 uint8_t sensor_count = 0;
-
 
 
 ///////////////////////////////////////////////////////////
@@ -516,7 +516,6 @@ void printProcessedTable() {
 }
 
 
-
 // MQTT publish function
 void mqttPublish() {
     Serial.println("\n=== PUBLISHING SENSOR DATA TO MQTT ===");
@@ -618,6 +617,7 @@ void mqttPublish() {
     // Publish total sensor count as separate message
     String countPayload = String(gatewayID) + "," + String(sensor_count);
     // client.publish(mqtt_topic, countPayload.c_str());
+    // clearAllData();
 }
 // 1101002609120099,bc:57:29:19:42:85,KBPro_605489,Active,-45,-45,-45,1,25.00,3030,36,36,16,16,1002,1002
 
@@ -678,7 +678,6 @@ void clearAllData() {
 }
 
 
-
 // Function to print sensor statistics
 void printSensorStats() {
   Serial.println("\n=== Sensor Statistics ===");
@@ -724,12 +723,6 @@ void simulateSensorData() {
   }
 }
 */
-
-
-
-
-
-
 
 
 //==============================================================
@@ -880,14 +873,6 @@ class MyAdvertisedDeviceCallbacks : public BLEAdvertisedDeviceCallbacks {
 
 
 
-
-
-
-
-
-
-
-
 void setup() {
   Serial.begin(115200);
   delay(1000);
@@ -939,6 +924,8 @@ void loop() {
     pBLEScan->clearResults();
     delay(1000);
 
+    checkInactiveSensors();
+
   // // Simulate new BLE data every 3 seconds
   // delay(3000);
   
@@ -946,7 +933,6 @@ void loop() {
   // simulateSensorData();
   
   // Check for inactive sensors (every loop)
-  checkInactiveSensors();
   
   // Print updated table
   // printSensors();
@@ -960,10 +946,10 @@ void loop() {
     static unsigned long lastMQTTPublish = 0;
     // unsigned long currentMillis = millis();
   
-  if (currentMillis - lastProcessedPrint >= PUBLISH_INTERVAL) {
+  if (currentMillis - lastProcessedPrint >= PRINT_INTERVAL) {
     printProcessedTable();
     lastProcessedPrint = currentMillis;
-    clearAllData();
+    // clearAllData();
   }
 
     if (currentMillis - lastMQTTPublish >= MQTT_PUBLISH_INTERVAL) {
@@ -975,7 +961,7 @@ void loop() {
         lastMQTTPublish = currentMillis;
     }
 
-  
+
   // Example: Test clear function after some time
   static int loop_count = 0;
   loop_count++;

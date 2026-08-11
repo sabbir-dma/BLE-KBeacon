@@ -11,13 +11,12 @@
 
 #define MAX_READINGS 10
 
-#define MQTT_PUBLISH_INTERVAL 60000
+int MQTT_PUBLISH_INTERVAL = 5 * 60 * 1000;
 
 #define MAX_SENSORS 20
-int DEACTIVATE_TIMEOUT = 300000;  // 5 minutes in milliseconds (5 * 60 * 1000)
+int DEACTIVATE_TIMEOUT = 5 * 60 * 1000;  // 5 minutes in milliseconds (5 * 60 * 1000)
 
-int PUBLISH_INTERVAL = 300000;
-
+int PRINT_INTERVAL = 6 * 60 * 1000;
 
 
 #endif

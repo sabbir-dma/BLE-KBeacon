@@ -24,11 +24,11 @@ String firmwareUrl = "https://raw.githubusercontent.com/gmsabbirahamed/test/main
 //====================================================
 // WIFI
 //====================================================
-const char* ssid = "DMA-Link3-2Gn";
-const char* password = "dmabd987";
+// const char* ssid = "DMA-Link3-2Gn";
+// const char* password = "dmabd987";
 
-// const char* ssid = "D062Ecom_2.4G";
-// const char* password = "8941153500073";
+const char* ssid = "D062Ecom_2.4G";
+const char* password = "8941153500073";
 
 //====================================================
 // MQTT
@@ -38,11 +38,11 @@ const int mqtt_port = 1883;
 const char* mqtt_user = "broker2";
 const char* mqtt_pass = "Secret!@#$1234";
 
-const char* mqtt_topic = "DMA/BEACON/EMP/TEST";
-const char* mqtt_cmd_topic = "DMA/BEACON/CMD/D098";
-const char* mqtt_response_topic = "DMA/BEACON/RESP/D098";
+const char* mqtt_topic = "DMA/BEACON/CHILLER/RSSI";
+const char* mqtt_cmd_topic = "DMA/BEACON/CMD/1101002609120002";
+const char* mqtt_response_topic = "DMA/BEACON/RESP/1101002609120002";
 
-const char* gatewayID = "1101002609120099";
+const char* gatewayID = "1101002609120002";
 const char* version = "1.0.1";
 
 WiFiClient espClient;
@@ -54,6 +54,8 @@ void saveKnownSensorsList();
 
 
 bool addKnownSensor(String mac);
+void clearAllData();
+void mqttPublish();
 
 
 void processCommand(String cmd) {
@@ -95,7 +97,7 @@ void processCommand(String cmd) {
                 value.trim();
                 
                 if (key == "PUBLISH_INTERVAL") {
-                    PUBLISH_INTERVAL = value.toInt();
+                    PRINT_INTERVAL = value.toInt();
                 } else if (key == "DEACTIVATE_TIMEOUT") {
                     DEACTIVATE_TIMEOUT = value.toInt();
                 } 
@@ -109,14 +111,27 @@ void processCommand(String cmd) {
         client.publish(mqtt_response_topic, response.c_str());
         Serial.println("✅ Configuration updated via MQTT");
         
-    } else if (command == "get_config") {
+    }
+    else if (command == "get_config") {
         char configStr[256];
         snprintf(configStr, sizeof(configStr),
                 "CONFIG: DEACTIVATE_TIMEOUT=%d,PUBLISH_INTERVAL=%d",
-                DEACTIVATE_TIMEOUT, PUBLISH_INTERVAL);
+                DEACTIVATE_TIMEOUT, PRINT_INTERVAL);
         client.publish(mqtt_response_topic, configStr);
         
-    } else if (command == "add_beacon") {
+    }
+    else if (command == "get_version") {
+        client.publish(mqtt_response_topic, version);
+    }
+    else if (command == "clear_data") {
+        clearAllData();
+        client.publish(mqtt_response_topic, "clear all data");
+    }
+    else if (command == "data_req") {
+        mqttPublish();
+        client.publish(mqtt_response_topic, "clear all data");
+    }
+    else if (command == "add_beacon") {
         // Format: add_beacon bc:57:29:19:42:97
         // or add_beacon bc:57:29:19:42:97,SensorName (optional name)
         String mac = params;
@@ -192,11 +207,23 @@ void processCommand(String cmd) {
         help += "Config keys: PUBLISH_INTERVAL, DEACTIVATE_TIMEOUT";
         client.publish(mqtt_response_topic, help.c_str());
         
-    } else if (command == "ota") {
-        // Handle OTA commands
-        // ... your existing OTA code ...
-        
-    } else {
+    }
+    
+    else if (command == "ota") {
+            startOTA(firmwareUrl);
+        } else if (command.startsWith("http://") || command.startsWith("https://")) {
+            firmwareUrl = command;
+            startOTA(firmwareUrl);
+        } else if (command.startsWith("ota ")) {
+            String link = command.substring(4);
+            link.trim();
+            if (link.startsWith("http://") || link.startsWith("https://")) {
+                firmwareUrl = link;
+                startOTA(firmwareUrl);
+            }
+        }
+    
+    else {
         response = "ERROR: Unknown command: " + command;
         client.publish(mqtt_response_topic, response.c_str());
     }
