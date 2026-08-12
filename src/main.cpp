@@ -366,6 +366,7 @@ void printSensors() {
 }
 
 // Function to print processed table with key statistics
+/*
 void printProcessedTable() {
   Serial.println("\n=== PROCESSED SENSOR DATA TABLE ===");
   Serial.println("+------------------+--------------+--------+----------+----------+-----------+----------+-------+--------+----------+----------+----------+----------+----------+----------+");
@@ -514,7 +515,203 @@ void printProcessedTable() {
   }
   Serial.println("+------------------+--------------+--------+----------+----------+-----------+----------+-------+--------+----------+----------+----------+----------+----------+----------+");
 }
+*/
 
+void printProcessedTable() {
+  Serial.println("\n=== PROCESSED SENSOR DATA TABLE ===");
+  Serial.println("+------------------+--------------+--------+----------+----------+-----------+----------+-------+--------+----------+----------+----------+----------+----------+----------+");
+  Serial.println("| MAC Address      | Name         | Status | Max RSSI | Min RSSI | Avg RSSI  | RSSI Count| Temp  | Battery| Min X    | Max X    | Min Y    | Max Y    | Min Z    | Max Z    |");
+  Serial.println("+------------------+--------------+--------+----------+----------+-----------+----------+-------+--------+----------+----------+----------+----------+----------+----------+");
+  
+  for (int i = 0; i < sensor_count; i++) {
+    int max_rssi = 0;
+    int min_rssi = 0;
+    int avg_rssi = 0;
+    
+    if (sensors[i].rssi_count > 0) {
+      int count = sensors[i].rssi_count;
+      int16_t* readings = sensors[i].rssi;
+      
+      // Create a copy for sorting
+      int temp[MAX_READINGS];
+      for (int j = 0; j < count; j++) temp[j] = readings[j];
+      
+      // Sort temp array to find median
+      for (int j = 0; j < count - 1; j++) {
+        for (int k = j + 1; k < count; k++) {
+          if (temp[j] > temp[k]) {
+            int swap = temp[j];
+            temp[j] = temp[k];
+            temp[k] = swap;
+          }
+        }
+      }
+      
+      // Calculate median
+      int median = temp[count / 2];
+      
+      // Calculate absolute deviations from median
+      int deviations[MAX_READINGS];
+      for (int j = 0; j < count; j++) {
+        deviations[j] = abs(readings[j] - median);
+      }
+      
+      // Sort deviations
+      for (int j = 0; j < count - 1; j++) {
+        for (int k = j + 1; k < count; k++) {
+          if (deviations[j] > deviations[k]) {
+            int swap = deviations[j];
+            deviations[j] = deviations[k];
+            deviations[k] = swap;
+          }
+        }
+      }
+      
+      // Calculate MAD (Median Absolute Deviation)
+      int mad = deviations[count / 2];
+      int threshold = mad * 2;  // 2xMAD threshold
+      
+      // First pass: Identify outliers (readings beyond 2xMAD)
+      bool isOutlier[MAX_READINGS];
+      int outlierCount = 0;
+      for (int j = 0; j < count; j++) {
+        if (abs(readings[j] - median) > threshold) {
+          isOutlier[j] = true;
+          outlierCount++;
+        } else {
+          isOutlier[j] = false;
+        }
+      }
+      
+      // If all values are outliers, use all readings
+      if (outlierCount == count) {
+        // Use all readings
+        max_rssi = readings[0];
+        min_rssi = readings[0];
+        long sum = 0;
+        for (int j = 0; j < count; j++) {
+          if (readings[j] > max_rssi) max_rssi = readings[j];
+          if (readings[j] < min_rssi) min_rssi = readings[j];
+          sum += readings[j];
+        }
+        avg_rssi = sum / count;
+      } else {
+        // Use only non-outlier values (within 2xMAD)
+        long sum = 0;
+        int validCount = 0;
+        bool firstValid = true;
+        
+        for (int j = 0; j < count; j++) {
+          if (!isOutlier[j]) {
+            sum += readings[j];
+            validCount++;
+            
+            if (firstValid) {
+              max_rssi = readings[j];
+              min_rssi = readings[j];
+              firstValid = false;
+            } else {
+              if (readings[j] > max_rssi) max_rssi = readings[j];
+              if (readings[j] < min_rssi) min_rssi = readings[j];
+            }
+          }
+        }
+        
+        avg_rssi = sum / validCount;
+      }
+    }
+    
+    // Print MAC
+    Serial.print("| ");
+    Serial.print(sensors[i].mac);
+    Serial.print(" | ");
+    
+    // Print Name (pad with spaces to 12 chars)
+    Serial.print(sensors[i].name);
+    int name_len = strlen(sensors[i].name);
+    for (int j = name_len; j < 12; j++) Serial.print(" ");
+    Serial.print(" | ");
+    
+    // Print Status
+    if (sensors[i].active) {
+      Serial.print("Active   | ");
+    } else {
+      Serial.print("Inactive | ");
+    }
+    
+    // Print Max RSSI
+    char max_rssi_str[8];
+    sprintf(max_rssi_str, "%6d", max_rssi);
+    Serial.print(max_rssi_str);
+    Serial.print(" | ");
+    
+    // Print Min RSSI
+    char min_rssi_str[8];
+    sprintf(min_rssi_str, "%6d", min_rssi);
+    Serial.print(min_rssi_str);
+    Serial.print(" | ");
+    
+    // Print Average RSSI
+    char avg_rssi_str[8];
+    sprintf(avg_rssi_str, "%6d", avg_rssi);
+    Serial.print(avg_rssi_str);
+    Serial.print(" | ");
+    
+    // Print RSSI Count
+    Serial.print("   ");
+    Serial.print(sensors[i].rssi_count);
+    Serial.print("/10    | ");
+    
+    // Print Temperature with 1 decimal place
+    char temp_str[8];
+    dtostrf(sensors[i].temperature, 5, 1, temp_str);
+    Serial.print(temp_str);
+    Serial.print(" | ");
+    
+    // Print Battery
+    char batt_str[8];
+    sprintf(batt_str, "%4d", sensors[i].battery);
+    Serial.print(batt_str);
+    Serial.print("  | ");
+    
+    // Print Min X
+    char min_x_str[8];
+    sprintf(min_x_str, "%6d", sensors[i].x_min);
+    Serial.print(min_x_str);
+    Serial.print(" | ");
+    
+    // Print Max X
+    char max_x_str[8];
+    sprintf(max_x_str, "%6d", sensors[i].x_max);
+    Serial.print(max_x_str);
+    Serial.print(" | ");
+    
+    // Print Min Y
+    char min_y_str[8];
+    sprintf(min_y_str, "%6d", sensors[i].y_min);
+    Serial.print(min_y_str);
+    Serial.print(" | ");
+    
+    // Print Max Y
+    char max_y_str[8];
+    sprintf(max_y_str, "%6d", sensors[i].y_max);
+    Serial.print(max_y_str);
+    Serial.print(" | ");
+    
+    // Print Min Z
+    char min_z_str[8];
+    sprintf(min_z_str, "%6d", sensors[i].z_min);
+    Serial.print(min_z_str);
+    Serial.print(" | ");
+    
+    // Print Max Z
+    char max_z_str[8];
+    sprintf(max_z_str, "%6d", sensors[i].z_max);
+    Serial.print(max_z_str);
+    Serial.println(" |");
+  }
+  Serial.println("+------------------+--------------+--------+----------+----------+-----------+----------+-------+--------+----------+----------+----------+----------+----------+----------+");
+}
 
 // MQTT publish function
 void mqttPublish() {
@@ -946,19 +1143,24 @@ void loop() {
     static unsigned long lastMQTTPublish = 0;
     // unsigned long currentMillis = millis();
   
-  if (currentMillis - lastProcessedPrint >= PRINT_INTERVAL) {
-    printProcessedTable();
-    lastProcessedPrint = currentMillis;
-    // clearAllData();
-  }
+  // if (currentMillis - lastProcessedPrint >= PRINT_INTERVAL) {
+  //   printProcessedTable();
+  //   lastProcessedPrint = currentMillis;
+  //   clearAllData();
+  // }
 
     if (currentMillis - lastMQTTPublish >= MQTT_PUBLISH_INTERVAL) {
         if (sensor_count > 0) {
-            mqttPublish();
+          printSensors();
+          delay(10);
+          printProcessedTable();
+          delay(10);
+          mqttPublish();
         } else {
             Serial.println("No sensors to publish");
         }
         lastMQTTPublish = currentMillis;
+        clearAllData();
     }
 
 
