@@ -19,13 +19,10 @@ Preferences preferences;
 
 
 const char* knownSensors[] = {
-    "bc:57:29:19:42:86",
-    "bc:57:29:19:42:88",
-    "bc:57:29:19:42:8f",
-    "bc:57:29:0e:35:69",
-
-    "bc:57:29:19:42:85",
-    "bc:57:29:02:b3:84"
+    "bc:57:29:19:42:97",
+    "bc:57:29:19:42:89",
+    "bc:57:29:19:42:84",
+    "bc:57:29:19:42:8d"
 };
 
 const size_t NUM_SENSORS = sizeof(knownSensors) / sizeof(knownSensors[0]);
@@ -321,7 +318,7 @@ void printSensors() {
           Serial.print("      | ");
         } else if (sensors[i].rssi[j] >= -9) {
           Serial.print("     | ");
-        } else if (sensors[i].rssi[j] >= -99) {
+        } else if (sensors[i].rssi[j] >= -120) {
           Serial.print("    | ");
         } else {
           Serial.print("   | ");
@@ -363,6 +360,98 @@ void printSensors() {
   }
   // Print bottom border
   Serial.println("+------------------+--------------+--------+----------+----------+----------+----------+----------+----------+----------+----------+----------+----------+-------+--------+------------------+------------------+------------------+");
+}
+
+void publishSensorData() {
+
+    for (int i = 0; i < sensor_count; i++) {
+
+        // --------------------------------------------------
+        // Build MQTT payload
+        // --------------------------------------------------
+        String payload = "";
+
+        // Gateway ID
+        payload += String(gatewayID);
+        payload += ",";
+
+        // Sensor MAC
+        payload += String(sensors[i].mac);
+        payload += ",";
+
+        // --------------------------------------------------
+        // RSSI #1 to RSSI #10
+        // --------------------------------------------------
+        for (int j = 0; j < 10; j++) {
+
+            if (j < sensors[i].rssi_count) {
+                payload += String(sensors[i].rssi[j]);
+            } else {
+                // Missing RSSI value
+                payload += "-127";
+            }
+
+            // Comma after every RSSI
+            payload += ",";
+        }
+
+        // --------------------------------------------------
+        // Temperature
+        // --------------------------------------------------
+        payload += String(sensors[i].temperature, 2);
+        payload += ",";
+
+        // --------------------------------------------------
+        // Battery
+        // --------------------------------------------------
+        payload += String(sensors[i].battery);
+        payload += ",";
+
+        // --------------------------------------------------
+        // Z minimum
+        // --------------------------------------------------
+        payload += String(sensors[i].z_min);
+        payload += ",";
+
+        // --------------------------------------------------
+        // Z maximum
+        // --------------------------------------------------
+        payload += String(sensors[i].z_max);
+
+        // --------------------------------------------------
+        // Publish
+        // --------------------------------------------------
+        Serial.println();
+        Serial.println("========================================");
+        Serial.println("MQTT Sensor Publish");
+        Serial.println("========================================");
+        Serial.print("Topic   : ");
+        Serial.println(mqtt_topic);
+        Serial.print("Payload : ");
+        Serial.println(payload);
+
+        if (client.connected()) {
+
+            bool success = client.publish(
+                mqtt_topic,
+                payload.c_str()
+            );
+
+            if (success) {
+                Serial.println("MQTT    : Published successfully");
+            } else {
+                Serial.println("MQTT    : Publish FAILED");
+            }
+
+        } else {
+            Serial.println("MQTT    : Not connected");
+        }
+
+        Serial.println("========================================");
+
+        // Small delay between sensors
+        delay(50);
+    }
 }
 
 // Function to print processed table with key statistics
@@ -1151,11 +1240,12 @@ void loop() {
 
     if (currentMillis - lastMQTTPublish >= MQTT_PUBLISH_INTERVAL) {
         if (sensor_count > 0) {
-          printSensors();
+          // printSensors();
+          // delay(10);
+          // printProcessedTable();
           delay(10);
-          printProcessedTable();
-          delay(10);
-          mqttPublish();
+          // mqttPublish();
+          publishSensorData();
         } else {
             Serial.println("No sensors to publish");
         }

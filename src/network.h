@@ -24,11 +24,17 @@ String firmwareUrl = "https://raw.githubusercontent.com/gmsabbirahamed/test/main
 //====================================================
 // WIFI
 //====================================================
-// const char* ssid = "DMA-Link3-2Gn";
-// const char* password = "dmabd987";
+// const char* ssid = "DMA-Hardware";
+const char* ssid = "DMA-Link3-2Gn";
+const char* password = "dmabd987";
 
-const char* ssid = "D062Ecom_2.4G";
-const char* password = "8941153500073";
+// const char* ssid = "D062Ecom_2.4G";
+// const char* password = "8941153500073";
+
+
+const char* gatewayID = "1101002609120002";
+const char* version = "1.0.1";
+
 
 //====================================================
 // MQTT
@@ -42,8 +48,6 @@ const char* mqtt_topic = "DMA/BEACON/CHILLER/RSSI";
 const char* mqtt_cmd_topic = "DMA/BEACON/CMD/1101002609120002";
 const char* mqtt_response_topic = "DMA/BEACON/RESP/1101002609120002";
 
-const char* gatewayID = "1101002609120002";
-const char* version = "1.0.1";
 
 WiFiClient espClient;
 PubSubClient client(espClient);
